@@ -16,27 +16,33 @@ function tooMany(ip) {
 
 const IMG_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-function cleanBlock(b) {
-  if (!b || typeof b !== "object") return null;
-  if (b.type === "text" && typeof b.text === "string") {
-    return { type: "text", text: b.text.slice(0, 40000) };
+function toGeminiParts(content) {
+  if (typeof content === "string") {
+    const text = content.slice(0, 40000);
+    return text ? [{ text }] : [];
   }
-  if ((b.type === "image" || b.type === "document") && b.source && b.source.type === "base64" && typeof b.source.data === "string") {
-    const mt = b.source.media_type;
-    const ok = b.type === "image" ? IMG_TYPES.includes(mt) : mt === "application/pdf";
-    if (!ok) return null;
-    return { type: b.type, source: { type: "base64", media_type: mt, data: b.source.data } };
+  if (Array.isArray(content)) {
+    const parts = [];
+    for (const b of content.slice(0, 8)) {
+      if (!b || typeof b !== "object") continue;
+      if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
+        parts.push({ text: b.text.slice(0, 40000) });
+      } else if (
+        (b.type === "image" || b.type === "document") &&
+        b.source &&
+        b.source.type === "base64" &&
+        typeof b.source.data === "string"
+      ) {
+        const mt = b.source.media_type;
+        const ok = b.type === "image" ? IMG_TYPES.includes(mt) : mt === "application/pdf";
+        if (ok) {
+          parts.push({ inline_data: { mime_type: mt, data: b.source.data } });
+        }
+      }
+    }
+    return parts;
   }
-  return null;
-}
-
-function cleanContent(c) {
-  if (typeof c === "string") return c.slice(0, 40000);
-  if (Array.isArray(c)) {
-    const out = c.map(cleanBlock).filter(Boolean).slice(0, 8);
-    return out.length ? out : "";
-  }
-  return "";
+  return [];
 }
 
 export default async function handler(req, res) {
@@ -61,44 +67,60 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Missing messages" });
   }
 
-  let messages = body.messages
+  const contents = body.messages
     .slice(-14)
-    .map((m) => ({ role: m && m.role === "assistant" ? "assistant" : "user", content: cleanContent(m && m.content) }))
-    .filter((m) => m.content !== "");
-  while (messages.length && messages[0].role !== "user") messages.shift();
-  if (!messages.length || messages[messages.length - 1].role !== "user") {
+    .map((m) => ({
+      role: m && m.role === "assistant" ? "model" : "user",
+      parts: toGeminiParts(m && m.content)
+    }))
+    .filter((m) => m.parts.length > 0);
+
+  while (contents.length && contents[0].role !== "user") contents.shift();
+  if (!contents.length || contents[contents.length - 1].role !== "user") {
     return res.status(400).json({ error: "Invalid conversation" });
   }
 
+  const systemText =
+    typeof body.system === "string" && body.system.trim()
+      ? body.system.slice(0, 6000)
+      : DEFAULT_PROMPT;
+
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({ error: "Missing GEMINI_API_KEY" });
+  }
+
   const payload = {
-    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
-    max_tokens: 1500,
-    system: (typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 6000) : DEFAULT_PROMPT),
-    messages,
-    stream: true
+    system_instruction: { parts: [{ text: systemText }] },
+    contents,
+    generationConfig: { maxOutputTokens: 2048 }
   };
+
   if (body.web !== false && process.env.WEB_SEARCH !== "off") {
-    payload.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }];
+    payload.tools = [{ google_search: {} }];
   }
 
   let upstream;
   try {
-    upstream = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify(payload)
-    });
+    upstream = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }
+    );
   } catch (e) {
     return res.status(500).json({ error: "Server error" });
   }
 
   if (!upstream.ok) {
     let detail = "";
-    try { detail = (await upstream.json()).error.message; } catch (e) {}
+    try {
+      const errJson = await upstream.json();
+      detail = errJson?.error?.message || "";
+    } catch (e) {}
     return res.status(502).json({ error: "Upstream error", status: upstream.status, detail });
   }
 
@@ -108,8 +130,39 @@ export default async function handler(req, res) {
     "Connection": "keep-alive",
     "X-Accel-Buffering": "no"
   });
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
   try {
-    for await (const chunk of upstream.body) res.write(chunk);
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const raw = line.slice(6).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(raw);
+          const parts = parsed?.candidates?.[0]?.content?.parts || [];
+          for (const part of parts) {
+            if (typeof part.text === "string" && part.text.length > 0) {
+              const evt = {
+                type: "content_block_delta",
+                delta: { type: "text_delta", text: part.text }
+              };
+              res.write(`data: ${JSON.stringify(evt)}\n\n`);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    res.write(`data: ${JSON.stringify({ type: "message_stop" })}\n\n`);
   } catch (e) {}
   res.end();
 }
