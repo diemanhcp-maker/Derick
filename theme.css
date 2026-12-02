@@ -1,0 +1,12 @@
+:root{--box:#ffffff}
+:root[data-theme="dark"]{--bg:#0f0f0f;--side:#0f0f0f;--surface:#171717;--text:#ffffff;--muted:#a3a3a3;--bubble:#1c1c1c;--border:#2a2a2a;--code:#1c1c1c;--box:#303030}
+body{color:var(--text)}
+main{background:var(--bg)}
+.box{background:var(--box)}
+textarea{color:var(--text)}
+*{scrollbar-width:thin;scrollbar-color:#454545 transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#454545;border-radius:8px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-button{background:transparent;display:none}
+textarea{scrollbar-width:none}
+textarea::-webkit-scrollbar{display:none}
