@@ -185,10 +185,11 @@ function renderPending(){
 
 /* ---------- gửi & nhận (streaming) ---------- */
 function payloadMessages(){
+  var sliced=cur.messages.slice(-8);
   var lastUsers=[];
-  cur.messages.forEach(function(m,i){if(m.role==="user")lastUsers.push(i);});
+  sliced.forEach(function(m,i){if(m.role==="user")lastUsers.push(i);});
   var keep=lastUsers.slice(-2);
-  return cur.messages.map(function(m,i){
+  return sliced.map(function(m,i){
     var c=m.content;
     if(Array.isArray(c)&&keep.indexOf(i)<0)c=storable(c);
     return {role:m.role,content:c};
