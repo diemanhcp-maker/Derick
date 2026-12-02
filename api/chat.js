@@ -2,7 +2,6 @@ export const config = { maxDuration: 60 };
 
 const DEFAULT_PROMPT = "You are a helpful, friendly AI assistant. Reply in the language the user writes in.";
 
-// Giới hạn cơ bản theo IP: tối đa 20 tin mỗi 10 phút (chỉ có tác dụng trong từng phiên bản máy chủ).
 const hits = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_HITS = 20;
@@ -41,6 +40,13 @@ function cleanContent(c) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -65,7 +71,7 @@ export default async function handler(req, res) {
   }
 
   const payload = {
-    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
     max_tokens: 1500,
     system: (typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 6000) : DEFAULT_PROMPT),
     messages,
