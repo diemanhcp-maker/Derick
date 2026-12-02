@@ -196,6 +196,11 @@ function payloadMessages(){
   });
 }
 async function readStream(resp,onText,onStatus){
+  if(!resp.ok){
+    var msg="Lỗi máy chủ ("+resp.status+")";
+    try{var j=await resp.json();if(j&&j.error)msg=j.error+(j.detail?": "+j.detail:"");}catch(e){}
+    throw new Error(msg);
+  }
   var reader=resp.body.getReader(),dec=new TextDecoder(),buf="";if(ctrl)ctrl.rd=reader;
   while(true){
     var rd=await reader.read();if(rd.done)break;
