@@ -67,7 +67,7 @@ function renderHist(){
 /* ---------- xác nhận xóa ---------- */
 var delTarget=null;
 function askDelete(c){
-  if(busy){toast("Hãy đợi Miku trả lời xong rồi hãy xóa nhé.");return;}
+  if(busy){toast("Hãy đợi "+(mode==="a"?CH[charId].n:"Derick")+" trả lời xong rồi hãy xóa nhé.");return;}
   delTarget=c;
   $("mtext").textContent="Cuộc chat \u201C"+c.title+"\u201D sẽ bị xóa vĩnh viễn và không thể khôi phục.";
   $("modal").classList.add("show");
