@@ -133,13 +133,11 @@ $("notesb").onclick=openNotes;
 /* gọi AI: trên website dùng /api/chat */
 async function callAI(bodyStr){
   var inFrame=false;try{inFrame=window.parent!==window;}catch(e){inFrame=true;}
-  for(var i=0;i<25&&inFrame&&!(window.claude&&window.claude.use);i++)await new Promise(function(r){setTimeout(r,150);});
+  if(!inFrame)return fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:bodyStr});
+  for(var i=0;i<25&&!(window.claude&&window.claude.use);i++)await new Promise(function(r){setTimeout(r,150);});
   var enc=new TextEncoder();
   function out(t){return new Response(new ReadableStream({start(ctl){ctl.enqueue(enc.encode("data: "+JSON.stringify({type:"content_block_delta",delta:{type:"text_delta",text:t}})+"\n\n"));ctl.close();}}));}
-  if(!(window.claude&&window.claude.use)){
-    if(inFrame)return out("(Khung xem trước này chưa gọi được AI. Hãy dùng bản chạy trên Vercel.)");
-    return fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:bodyStr});
-  }
+  if(!(window.claude&&window.claude.use))return out("(Khung xem trước này chưa gọi được AI. Hãy dùng bản chạy trên Vercel.)");
   var b=JSON.parse(bodyStr);
   var msgs=b.messages.map(function(m,i){
     var c=Array.isArray(m.content)?m.content.filter(function(x){return x.type==="text";}).map(function(x){return x.text;}).join("\n"):m.content;
