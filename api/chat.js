@@ -68,7 +68,7 @@ export default async function handler(req, res) {
   }
 
   const contents = body.messages
-    .slice(-14)
+    .slice(-8)
     .map((m) => ({
       role: m && m.role === "assistant" ? "model" : "user",
       parts: toGeminiParts(m && m.content)
