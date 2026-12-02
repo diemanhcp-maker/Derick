@@ -46,3 +46,28 @@ callAI=async function(b){
   return r;
 };
 applyUI();renderChat();renderHist();
+
+/* ghim chat (dán vào cuối patch.js) */
+save=function(){
+  chats.sort(function(a,b){return (b.pin?1:0)-(a.pin?1:0)||b.updated-a.updated;});
+  chats=chats.slice(0,50);
+  var copy=chats.map(function(c){return {id:c.id,title:c.title,updated:c.updated,m:c.m,ch:c.ch,hm:c.hm,pin:!!c.pin,messages:c.messages.map(function(m){return {role:m.role,content:storable(m.content),ui:m.ui?{text:m.ui.text,files:m.ui.files}:undefined};})};});
+  try{localStorage.setItem("miku_chats",JSON.stringify(copy));}catch(e){}
+  renderHist();
+};
+var _rh=renderHist;
+renderHist=function(){
+  _rh();
+  var q=($("q").value||"").toLowerCase();
+  var L=chats.filter(function(c){return (c.m||"d")===mode&&c.title.toLowerCase().indexOf(q)>=0;});
+  Array.prototype.forEach.call($("hist").querySelectorAll(".h"),function(row,i){
+    var c=L[i];if(!c)return;
+    var b=document.createElement("button");b.textContent="📌";
+    b.title=lang==="vi"?(c.pin?"Bỏ ghim":"Ghim"):(c.pin?"Unpin":"Pin");
+    if(c.pin)b.style.opacity="1";
+    b.onclick=function(ev){ev.stopPropagation();c.pin=!c.pin;save();};
+    row.insertBefore(b,row.children[1]);
+  });
+};
+chats.sort(function(a,b){return (b.pin?1:0)-(a.pin?1:0)||b.updated-a.updated;});
+renderHist();
