@@ -48,7 +48,7 @@ function renderHist(){
     var sp=document.createElement("span");sp.textContent=c.title;
     var x=document.createElement("button");x.textContent="×";x.title="Xóa";
     x.onclick=function(ev){ev.stopPropagation();askDelete(c);};
-    d.onclick=function(){if(busy)return;cur=c;if(c.ch)charId=c.ch;applyUI();renderChat();renderHist();closeSide();};
+ d.onclick=function(){if(busy)return;cur=c;mode=c.m||"d";if(c.ch)charId=c.ch;applyUI();renderChat();renderHist();closeSide();};
     var ed=document.createElement("button");ed.textContent="✎";ed.title="Đổi tên / Rename";
     ed.onclick=function(ev){
       ev.stopPropagation();
