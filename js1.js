@@ -2,7 +2,7 @@ var ICON_SEND='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" strok
 var ICON_STOP='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>';
 var $=function(id){return document.getElementById(id);};
 var log=$("log"),main=$("main"),inp=$("inp"),sendBtn=$("send"),side=$("side"),scrim=$("scrim");
-var chats=[],cur=null,pending=[],busy=false,ctrl=null,webOn=true,mode="d",wantHm=false;
+var chats=[],cur=null,pending=[],busy=false,ctrl=null,webOn=false,mode="d",wantHm=false;
 try{chats=JSON.parse(localStorage.getItem("miku_chats")||"[]");}catch(e){chats=[];}
 sendBtn.innerHTML=ICON_SEND;
 
