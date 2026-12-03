@@ -45,7 +45,7 @@ function applyUI(){
   $("wname").textContent=a?CH[charId].n:"Derick";$("caret").style.display=a?"":"none";
   $("notesb").textContent="📝 "+tr("notes");var h=$("hav");h.textContent="";h.appendChild(avatarEl());
 }
-function setMode(m){mode=m;cur=null;webOn=(m==="d");$("web").classList.toggle("on",webOn);applyUI();renderChat();renderHist();closeSide();}
+function setMode(m){mode=m;cur=null;webOn=false;$("web").classList.toggle("on",webOn);applyUI();renderChat();renderHist();closeSide();}
 /* mật khẩu (khóa nhẹ, lưu trên trình duyệt) */
 function hash(pw,salt){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+pw)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");});}
 function getPW(){try{return JSON.parse(localStorage.getItem("miku_pw")||"null");}catch(e){return null;}}
